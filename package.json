@@ -1,0 +1,32 @@
+{
+  "name": "blockverse-3d",
+  "version": "2.0.0",
+  "description": "Juego sandbox 3D estilo Minecraft para móviles con mundo infinito y multijugador",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "serve": "npx serve . -p 3000"
+  },
+  "keywords": [
+    "game",
+    "3d",
+    "voxel",
+    "minecraft",
+    "sandbox",
+    "multiplayer",
+    "mobile",
+    "pwa",
+    "webgl",
+    "threejs",
+    "websocket"
+  ],
+  "author": "Blockverse Team",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.14.0"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

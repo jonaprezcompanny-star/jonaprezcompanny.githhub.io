@@ -1,0 +1,42 @@
+{
+  "name": "Blockverse 3D",
+  "short_name": "Blockverse",
+  "description": "Juego sandbox 3D estilo Minecraft para móviles - Mundo infinito, construcción y exploración",
+  "start_url": "/index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a1a2e",
+  "theme_color": "#5d8c3e",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%235d8c3e' width='512' height='512'/><rect fill='%238b6b4a' y='256' width='512' height='256'/><rect fill='%23808080' y='384' width='512' height='128'/><text x='256' y='200' font-size='120' font-weight='bold' text-anchor='middle' fill='white' font-family='Arial'>B3D</text><rect fill='%236b4423' x='200' y='280' width='30' height='60'/><rect fill='%232d6b2d' x='180' y='240' width='70' height='50' rx='10'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%235d8c3e' width='192' height='192' rx='30'/><rect fill='%238b6b4a' y='96' width='192' height='96' rx='0 0 30 30'/><text x='96' y='80' font-size='50' font-weight='bold' text-anchor='middle' fill='white' font-family='Arial'>B3D</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Mundo Infinito",
+      "short_name": "Infinito",
+      "description": "Jugar en mundo infinito",
+      "url": "/index.html?world=infinite"
+    },
+    {
+      "name": "Ciudad",
+      "short_name": "Ciudad",
+      "description": "Explorar la ciudad",
+      "url": "/index.html?world=city"
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

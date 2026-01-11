@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Blockverse - Editor de Mapas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #1a1a2e;
+        }
+
+        #editorCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+        }
+
+        /* Toolbar */
+        #toolbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            padding-top: max(10px, env(safe-area-inset-top));
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            gap: 10px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .tool-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            background: #334155;
+            color: white;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tool-btn:active {
+            transform: scale(0.95);
+        }
+
+        .tool-btn.active {
+            background: #4a9eff;
+            border-color: white;
+        }
+
+        .tool-btn.danger {
+            background: #ef4444;
+        }
+
+        .tool-btn.success {
+            background: #10b981;
+        }
+
+        /* Block Palette */
+        #blockPalette {
+            position: fixed;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .palette-block {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.8);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .palette-block:active {
+            transform: scale(0.9);
+        }
+
+        .palette-block.selected {
+            border-color: white;
+            transform: scale(1.1);
+        }
+
+        .palette-block.eraser {
+            background: linear-gradient(135deg, #64748b, #475569);
+        }
+
+        /* Info Panel */
+        #infoPanel {
+            position: fixed;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 10px 20px;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            z-index: 100;
+            display: flex;
+            gap: 20px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .info-value {
+            color: #4a9eff;
+            font-weight: 600;
+        }
+
+        /* Modal */
+        #modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            border-radius: 20px;
+            padding: 25px;
+            width: 90%;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid #334155;
+            background: #0f172a;
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 15px;
+        }
+
+        .modal-btn {
+            width: 100%;
+            padding: 15px;
+            border-radius: 12px;
+            border: none;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .modal-btn-primary {
+            background: #4a9eff;
+            color: white;
+        }
+
+        .modal-btn-secondary {
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        /* Map List */
+        .map-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .map-item {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .map-name {
+            color: white;
+            font-weight: 600;
+        }
+
+        .map-date {
+            color: #64748b;
+            font-size: 0.8rem;
+        }
+
+        .map-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .map-action-btn {
+            width: 35px;
+            height: 35px;
+            border-radius: 8px;
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        /* Size Controls */
+        .size-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .size-control {
+            flex: 1;
+        }
+
+        .size-label {
+            color: #94a3b8;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+        }
+
+        .size-input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 2px solid #334155;
+            background: #0f172a;
+            color: white;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        /* Mini controls */
+        #miniControls {
+            position: fixed;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .mini-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(30, 41, 59, 0.95);
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+        }
+
+        .mini-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* Toast Notifications */
+        #toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10b981;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-weight: 600;
+            z-index: 300;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="editorCanvas"></canvas>
+
+    <!-- Toolbar -->
+    <div id="toolbar">
+        <div class="toolbar-group">
+            <button class="tool-btn" onclick="goBack()" title="Volver">🏠</button>
+            <button class="tool-btn active" id="pencilTool" onclick="setTool('pencil')" title="Lápiz">✏️</button>
+            <button class="tool-btn" id="fillTool" onclick="setTool('fill')" title="Rellenar">🪣</button>
+            <button class="tool-btn" id="eraserTool" onclick="setTool('eraser')" title="Borrar">🧹</button>
+        </div>
+        <div class="toolbar-group">
+            <button class="tool-btn" onclick="showNewMapModal()" title="Nuevo">📄</button>
+            <button class="tool-btn success" onclick="showSaveModal()" title="Guardar">💾</button>
+            <button class="tool-btn" onclick="showLoadModal()" title="Cargar">📂</button>
+            <button class="tool-btn danger" onclick="clearMap()" title="Limpiar">🗑️</button>
+        </div>
+    </div>
+
+    <!-- Block Palette -->
+    <div id="blockPalette"></div>
+
+    <!-- Mini Controls -->
+    <div id="miniControls">
+        <button class="mini-btn" onclick="zoomIn()">➕</button>
+        <button class="mini-btn" onclick="zoomOut()">➖</button>
+        <button class="mini-btn" onclick="resetView()">🎯</button>
+        <button class="mini-btn" onclick="toggleGrid()">📐</button>
+    </div>
+
+    <!-- Info Panel -->
+    <div id="infoPanel">
+        <div class="info-item">
+            <span>📍</span>
+            <span class="info-value" id="cursorPos">0, 0</span>
+        </div>
+        <div class="info-item">
+            <span>📐</span>
+            <span class="info-value" id="mapSize">50 × 30</span>
+        </div>
+        <div class="info-item">
+            <span>🔍</span>
+            <span class="info-value" id="zoomLevel">100%</span>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal">
+        <div class="modal-content" id="modalContent"></div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast"></div>
+
+    <script>
+        // ============================================
+        // BLOCKVERSE MAP EDITOR
+        // ============================================
+
+        const canvas = document.getElementById('editorCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Block types
+        const BLOCK_TYPES = [
+            { name: 'Tierra', color: '#8b5a2b', border: '#6b4226' },
+            { name: 'Piedra', color: '#6b7280', border: '#4b5563' },
+            { name: 'Hierba', color: '#22c55e', border: '#16a34a' },
+            { name: 'Agua', color: '#3b82f6', border: '#2563eb' },
+            { name: 'Madera', color: '#a16207', border: '#854d0e' },
+            { name: 'Ladrillo', color: '#dc2626', border: '#b91c1c' },
+            { name: 'Arena', color: '#fbbf24', border: '#f59e0b' },
+            { name: 'Nieve', color: '#f1f5f9', border: '#e2e8f0' }
+        ];
+
+        // Editor state
+        const Editor = {
+            width: 50,
+            height: 30,
+            tiles: [],
+            tileSize: 40,
+            camera: { x: 0, y: 0 },
+            zoom: 1,
+            selectedBlock: 0,
+            currentTool: 'pencil',
+            showGrid: true,
+            isDragging: false,
+            isDrawing: false,
+            lastDragPos: { x: 0, y: 0 },
+            touchStartPos: { x: 0, y: 0 }
+        };
+
+        // Initialize
+        function init() {
+            resizeCanvas();
+            initPalette();
+            initTiles();
+            initTouchEvents();
+            render();
+            
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth * window.devicePixelRatio;
+            canvas.height = window.innerHeight * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            render();
+        }
+
+        function initTiles() {
+            Editor.tiles = [];
+            for (let y = 0; y < Editor.height; y++) {
+                Editor.tiles[y] = [];
+                for (let x = 0; x < Editor.width; x++) {
+                    Editor.tiles[y][x] = -1; // Air
+                }
+            }
+            updateMapSizeDisplay();
+        }
+
+        function initPalette() {
+            const palette = document.getElementById('blockPalette');
+            palette.innerHTML = '';
+
+            // Eraser first
+            const eraser = document.createElement('div');
+            eraser.className = 'palette-block eraser';
+            eraser.innerHTML = '🧹';
+            eraser.onclick = () => {
+                selectBlock(-1);
+                setTool('eraser');
+            };
+            palette.appendChild(eraser);
+
+            // Blocks
+            BLOCK_TYPES.forEach((block, i) => {
+                const el = document.createElement('div');
+                el.className = 'palette-block' + (i === 0 ? ' selected' : '');
+                el.style.background = `linear-gradient(135deg, ${block.color}, ${block.border})`;
+                el.onclick = () => selectBlock(i);
+                palette.appendChild(el);
+            });
+        }
+
+        function selectBlock(index) {
+            Editor.selectedBlock = index;
+            document.querySelectorAll('.palette-block').forEach((el, i) => {
+                el.classList.toggle('selected', i === index + 1);
+            });
+            if (index >= 0) {
+                setTool('pencil');
+            }
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function setTool(tool) {
+            Editor.currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tool + 'Tool')?.classList.add('active');
+        }
+
+        // Touch Events
+        function initTouchEvents() {
+            let touchTimer;
+            let pinchStartDist = 0;
+
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touches = e.touches;
+
+                if (touches.length === 1) {
+                    const touch = touches[0];
+                    Editor.touchStartPos = { x: touch.clientX, y: touch.clientY };
+                    Editor.lastDragPos = { x: touch.clientX, y: touch.clientY };
+                    Editor.isDrawing = true;
+                    handleDraw(touch.clientX, touch.clientY);
+                } else if (touches.length === 2) {
+                    Editor.isDrawing = false;
+                    pinchStartDist = getPinchDistance(touches);
+                }
+            });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const touches = e.touches;
+
+                if (touches.length === 1 && Editor.isDrawing) {
+                    const touch = touches[0];
+                    const dx = touch.clientX - Editor.touchStartPos.x;
+                    const dy = touch.clientY - Editor.touchStartPos.y;
+
+                    // If dragging far, switch to pan
+                    if (Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+                        if (!Editor.isDragging) {
+                            Editor.isDragging = true;
+                        }
+                    }
+
+                    if (Editor.isDragging) {
+                        Editor.camera.x -= (touch.clientX - Editor.lastDragPos.x) / Editor.zoom;
+                        Editor.camera.y -= (touch.clientY - Editor.lastDragPos.y) / Editor.zoom;
+                        Editor.lastDragPos = { x: touch.clientX, y: touch.clientY };
+                    } else {
+                        handleDraw(touch.clientX, touch.clientY);
+                    }
+                    render();
+                } else if (touches.length === 2) {
+                    // Pinch zoom
+                    const dist = getPinchDistance(touches);
+                    const scale = dist / pinchStartDist;
+                    Editor.zoom = Math.max(0.5, Math.min(3, Editor.zoom * (1 + (scale - 1) * 0.1)));
+                    pinchStartDist = dist;
+                    updateZoomDisplay();
+                    render();
+                }
+            });
+
+            canvas.addEventListener('touchend', () => {
+                Editor.isDrawing = false;
+                Editor.isDragging = false;
+            });
+        }
+
+        function getPinchDistance(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        function handleDraw(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (clientX - rect.left) / Editor.zoom + Editor.camera.x;
+            const y = (clientY - rect.top) / Editor.zoom + Editor.camera.y;
+            
+            const tileX = Math.floor(x / Editor.tileSize);
+            const tileY = Math.floor(y / Editor.tileSize);
+
+            if (tileX >= 0 && tileX < Editor.width && tileY >= 0 && tileY < Editor.height) {
+                switch (Editor.currentTool) {
+                    case 'pencil':
+                        Editor.tiles[tileY][tileX] = Editor.selectedBlock;
+                        break;
+                    case 'eraser':
+                        Editor.tiles[tileY][tileX] = -1;
+                        break;
+                    case 'fill':
+                        floodFill(tileX, tileY, Editor.tiles[tileY][tileX], Editor.selectedBlock);
+                        break;
+                }
+                updateCursorPos(tileX, tileY);
+                render();
+            }
+        }
+
+        function floodFill(x, y, targetType, replaceType) {
+            if (targetType === replaceType) return;
+            if (x < 0 || x >= Editor.width || y < 0 || y >= Editor.height) return;
+            if (Editor.tiles[y][x] !== targetType) return;
+
+            const stack = [[x, y]];
+            const visited = new Set();
+
+            while (stack.length > 0 && stack.length < 1000) {
+                const [cx, cy] = stack.pop();
+                const key = `${cx},${cy}`;
+                
+                if (visited.has(key)) continue;
+                if (cx < 0 || cx >= Editor.width || cy < 0 || cy >= Editor.height) continue;
+                if (Editor.tiles[cy][cx] !== targetType) continue;
+
+                visited.add(key);
+                Editor.tiles[cy][cx] = replaceType;
+
+                stack.push([cx + 1, cy]);
+                stack.push([cx - 1, cy]);
+                stack.push([cx, cy + 1]);
+                stack.push([cx, cy - 1]);
+            }
+        }
+
+        // Render
+        function render() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            // Clear with sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, h);
+            gradient.addColorStop(0, '#1e3a5f');
+            gradient.addColorStop(0.5, '#87CEEB');
+            gradient.addColorStop(1, '#e0f4ff');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            ctx.scale(Editor.zoom, Editor.zoom);
+            ctx.translate(-Editor.camera.x, -Editor.camera.y);
+
+            // Draw tiles
+            const startX = Math.max(0, Math.floor(Editor.camera.x / Editor.tileSize));
+            const startY = Math.max(0, Math.floor(Editor.camera.y / Editor.tileSize));
+            const endX = Math.min(Editor.width, Math.ceil((Editor.camera.x + w / Editor.zoom) / Editor.tileSize) + 1);
+            const endY = Math.min(Editor.height, Math.ceil((Editor.camera.y + h / Editor.zoom) / Editor.tileSize) + 1);
+
+            for (let y = startY; y < endY; y++) {
+                for (let x = startX; x < endX; x++) {
+                    const tile = Editor.tiles[y]?.[x];
+                    const px = x * Editor.tileSize;
+                    const py = y * Editor.tileSize;
+
+                    if (tile >= 0 && BLOCK_TYPES[tile]) {
+                        const block = BLOCK_TYPES[tile];
+                        ctx.fillStyle = block.color;
+                        ctx.fillRect(px, py, Editor.tileSize, Editor.tileSize);
+                        ctx.strokeStyle = block.border;
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(px, py, Editor.tileSize, Editor.tileSize);
+                    }
+
+                    // Grid
+                    if (Editor.showGrid) {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(px, py, Editor.tileSize, Editor.tileSize);
+                    }
+                }
+            }
+
+            // Draw world bounds
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(0, 0, Editor.width * Editor.tileSize, Editor.height * Editor.tileSize);
+
+            ctx.restore();
+        }
+
+        // UI Updates
+        function updateCursorPos(x, y) {
+            document.getElementById('cursorPos').textContent = `${x}, ${y}`;
+        }
+
+        function updateMapSizeDisplay() {
+            document.getElementById('mapSize').textContent = `${Editor.width} × ${Editor.height}`;
+        }
+
+        function updateZoomDisplay() {
+            document.getElementById('zoomLevel').textContent = `${Math.round(Editor.zoom * 100)}%`;
+        }
+
+        // Controls
+        function zoomIn() {
+            Editor.zoom = Math.min(3, Editor.zoom * 1.2);
+            updateZoomDisplay();
+            render();
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function zoomOut() {
+            Editor.zoom = Math.max(0.5, Editor.zoom / 1.2);
+            updateZoomDisplay();
+            render();
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function resetView() {
+            Editor.camera = { x: 0, y: 0 };
+            Editor.zoom = 1;
+            updateZoomDisplay();
+            render();
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function toggleGrid() {
+            Editor.showGrid = !Editor.showGrid;
+            render();
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
+
+        function clearMap() {
+            if (confirm('¿Limpiar todo el mapa?')) {
+                initTiles();
+                render();
+                showToast('Mapa limpiado');
+                if (navigator.vibrate) navigator.vibrate(100);
+            }
+        }
+
+        // Modals
+        function showModal(content) {
+            document.getElementById('modalContent').innerHTML = content;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        function hideModal() {
+            document.getElementById('modal').style.display = 'none';
+        }
+
+        function showNewMapModal() {
+            showModal(`
+                <h2 class="modal-title">📄 Nuevo Mapa</h2>
+                <div class="size-controls">
+                    <div class="size-control">
+                        <div class="size-label">Ancho</div>
+                        <input type="number" class="size-input" id="newWidth" value="50" min="10" max="200">
+                    </div>
+                    <div class="size-control">
+                        <div class="size-label">Alto</div>
+                        <input type="number" class="size-input" id="newHeight" value="30" min="10" max="100">
+                    </div>
+                </div>
+                <button class="modal-btn modal-btn-primary" onclick="createNewMap()">Crear Mapa</button>
+                <button class="modal-btn modal-btn-secondary" onclick="hideModal()">Cancelar</button>
+            `);
+        }
+
+        function createNewMap() {
+            const width = parseInt(document.getElementById('newWidth').value) || 50;
+            const height = parseInt(document.getElementById('newHeight').value) || 30;
+            
+            Editor.width = Math.max(10, Math.min(200, width));
+            Editor.height = Math.max(10, Math.min(100, height));
+            
+            initTiles();
+            resetView();
+            hideModal();
+            showToast('Nuevo mapa creado');
+            if (navigator.vibrate) navigator.vibrate([30, 30, 30]);
+        }
+
+        function showSaveModal() {
+            showModal(`
+                <h2 class="modal-title">💾 Guardar Mapa</h2>
+                <input type="text" class="modal-input" id="mapName" placeholder="Nombre del mapa">
+                <button class="modal-btn modal-btn-primary" onclick="saveMap()">Guardar</button>
+                <button class="modal-btn modal-btn-secondary" onclick="hideModal()">Cancelar</button>
+            `);
+        }
+
+        function saveMap() {
+            const name = document.getElementById('mapName').value.trim() || 'mapa_' + Date.now();
+            const mapData = {
+                name,
+                width: Editor.width,
+                height: Editor.height,
+                tiles: Editor.tiles,
+                savedAt: Date.now()
+            };
+            
+            localStorage.setItem(`blockverse_editor_${name}`, JSON.stringify(mapData));
+            hideModal();
+            showToast(`Mapa "${name}" guardado`);
+            if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+        }
+
+        function showLoadModal() {
+            const maps = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('blockverse_editor_')) {
+                    try {
+                        const data = JSON.parse(localStorage.getItem(key));
+                        maps.push({
+                            key,
+                            name: data.name || key.replace('blockverse_editor_', ''),
+                            date: new Date(data.savedAt).toLocaleDateString()
+                        });
+                    } catch (e) {}
+                }
+            }
+
+            if (maps.length === 0) {
+                showModal(`
+                    <h2 class="modal-title">📂 Cargar Mapa</h2>
+                    <p style="color: #94a3b8; text-align: center; padding: 30px 0;">
+                        No hay mapas guardados
+                    </p>
+                    <button class="modal-btn modal-btn-secondary" onclick="hideModal()">Cerrar</button>
+                `);
+                return;
+            }
+
+            const mapListHTML = maps.map(m => `
+                <div class="map-item">
+                    <div>
+                        <div class="map-name">${m.name}</div>
+                        <div class="map-date">${m.date}</div>
+                    </div>
+                    <div class="map-actions">
+                        <button class="map-action-btn" style="background: #10b981; color: white;" onclick="loadMap('${m.key}')">📂</button>
+                        <button class="map-action-btn" style="background: #ef4444; color: white;" onclick="deleteMap('${m.key}')">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+
+            showModal(`
+                <h2 class="modal-title">📂 Cargar Mapa</h2>
+                <div class="map-list">${mapListHTML}</div>
+                <button class="modal-btn modal-btn-secondary" onclick="hideModal()">Cerrar</button>
+            `);
+        }
+
+        function loadMap(key) {
+            try {
+                const data = JSON.parse(localStorage.getItem(key));
+                Editor.width = data.width;
+                Editor.height = data.height;
+                Editor.tiles = data.tiles;
+                updateMapSizeDisplay();
+                resetView();
+                hideModal();
+                showToast(`Mapa "${data.name}" cargado`);
+                if (navigator.vibrate) navigator.vibrate([30, 30, 30]);
+            } catch (e) {
+                showToast('Error al cargar mapa');
+            }
+        }
+
+        function deleteMap(key) {
+            if (confirm('¿Eliminar este mapa?')) {
+                localStorage.removeItem(key);
+                showLoadModal(); // Refresh list
+                showToast('Mapa eliminado');
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 2000);
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        // Click outside modal to close
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') hideModal();
+        });
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Blockverse 3D - Minecraft-like Mobile</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Minecraft', 'Courier New', monospace;
+            background: #000;
+            touch-action: none;
+        }
+        
+        #gameContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Crosshair */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+        
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: white;
+            mix-blend-mode: difference;
+        }
+        
+        #crosshair::before {
+            width: 2px;
+            height: 20px;
+            left: 9px;
+            top: 0;
+        }
+        
+        #crosshair::after {
+            width: 20px;
+            height: 2px;
+            top: 9px;
+            left: 0;
+        }
+        
+        /* Main Menu */
+        #mainMenu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #78a7ff 0%, #c9e0ff 50%, #87ceeb 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .menu-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%2390EE90" x="0" y="60" width="100" height="40"/><rect fill="%238B4513" x="0" y="70" width="100" height="30"/></svg>') bottom/cover no-repeat;
+            opacity: 0.5;
+        }
+        
+        .menu-title {
+            font-size: clamp(2rem, 10vw, 5rem);
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 4px 4px 0 #000, -2px -2px 0 #555;
+            margin-bottom: 10px;
+            z-index: 1;
+            letter-spacing: 3px;
+        }
+        
+        .menu-subtitle {
+            color: #ffff00;
+            font-size: clamp(0.8rem, 3vw, 1.2rem);
+            text-shadow: 2px 2px 0 #000;
+            margin-bottom: 40px;
+            z-index: 1;
+        }
+        
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1;
+            width: 80%;
+            max-width: 400px;
+        }
+        
+        .mc-btn {
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            font-family: inherit;
+            font-weight: bold;
+            border: 3px solid #000;
+            cursor: pointer;
+            transition: all 0.1s;
+            text-align: center;
+            background: linear-gradient(180deg, #8b8b8b 0%, #6d6d6d 45%, #595959 55%, #6d6d6d 100%);
+            color: #fff;
+            text-shadow: 2px 2px 0 #3f3f3f;
+            box-shadow: inset -2px -4px 0 #404040, inset 2px 2px 0 #a0a0a0;
+            min-height: 50px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .mc-btn:active {
+            transform: scale(0.95);
+            box-shadow: inset 2px 2px 0 #404040, inset -2px -2px 0 #a0a0a0;
+        }
+        
+        .mc-btn.primary {
+            background: linear-gradient(180deg, #5a5 0%, #484 45%, #373 55%, #484 100%);
+            box-shadow: inset -2px -4px 0 #2a2a2a, inset 2px 2px 0 #6b6;
+        }
+        
+        /* HUD */
+        #hud {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        /* Hotbar */
+        #hotbar {
+            display: flex;
+            gap: 2px;
+            background: rgba(0,0,0,0.4);
+            padding: 4px;
+            border: 2px solid #000;
+            pointer-events: auto;
+        }
+        
+        .hotbar-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(139,139,139,0.7);
+            border: 2px solid #373737;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .hotbar-slot.selected {
+            border: 3px solid #fff;
+            background: rgba(200,200,200,0.8);
+        }
+        
+        .hotbar-slot .block-icon {
+            width: 40px;
+            height: 40px;
+            image-rendering: pixelated;
+        }
+        
+        .hotbar-slot .count {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            color: #fff;
+            font-size: 12px;
+            text-shadow: 1px 1px 0 #000;
+        }
+        
+        /* Touch Controls */
+        #touchControls {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        .joystick-container {
+            width: 120px;
+            height: 120px;
+            position: relative;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        
+        .joystick-base {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle, rgba(100,100,100,0.6) 0%, rgba(50,50,50,0.8) 100%);
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.3);
+            position: absolute;
+        }
+        
+        .joystick-knob {
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, #aaa 0%, #666 100%);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 2px solid #fff;
+        }
+        
+        #actionButtons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+            align-items: flex-end;
+        }
+        
+        .action-row {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            border: 3px solid #000;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, #8b8b8b 0%, #595959 100%);
+            color: white;
+            text-shadow: 1px 1px 0 #000;
+            touch-action: none;
+        }
+        
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+        
+        #jumpBtn {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(180deg, #6b6 0%, #484 100%);
+        }
+        
+        #breakBtn {
+            background: linear-gradient(180deg, #c66 0%, #944 100%);
+        }
+        
+        #placeBtn {
+            background: linear-gradient(180deg, #68c 0%, #458 100%);
+        }
+        
+        /* Top HUD */
+        #topHud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            padding-top: max(10px, env(safe-area-inset-top));
+            display: none;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        .hud-btn {
+            width: 45px;
+            height: 45px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #555;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+        
+        .hud-info {
+            background: rgba(0,0,0,0.5);
+            padding: 8px 12px;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 0.8rem;
+            pointer-events: none;
+        }
+        
+        #coordinates {
+            font-family: monospace;
+        }
+        
+        /* Health & Hunger */
+        #statusBars {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 5px;
+            z-index: 50;
+        }
+        
+        .status-row {
+            display: flex;
+            gap: 1px;
+        }
+        
+        .heart, .hunger {
+            width: 18px;
+            height: 18px;
+            font-size: 16px;
+            line-height: 18px;
+            text-align: center;
+        }
+        
+        /* Inventory Modal */
+        #inventoryModal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+        
+        .inventory-container {
+            background: #c6c6c6;
+            border: 4px solid #000;
+            padding: 10px;
+            box-shadow: inset 3px 3px 0 #fff, inset -3px -3px 0 #555;
+        }
+        
+        .inventory-title {
+            text-align: center;
+            font-size: 1rem;
+            color: #404040;
+            margin-bottom: 10px;
+        }
+        
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 45px);
+            gap: 2px;
+        }
+        
+        .inv-slot {
+            width: 45px;
+            height: 45px;
+            background: #8b8b8b;
+            border: 2px solid;
+            border-color: #373737 #fff #fff #373737;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Camera View Indicator */
+        #cameraIndicator {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            display: none;
+            z-index: 100;
+        }
+        
+        /* Minimap */
+        #minimap {
+            position: absolute;
+            top: 60px;
+            right: 10px;
+            width: 100px;
+            height: 100px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #555;
+            display: none;
+            z-index: 50;
+        }
+        
+        #minimapCanvas {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        
+        /* Chat */
+        #chatContainer {
+            position: absolute;
+            bottom: 150px;
+            left: 10px;
+            width: 250px;
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 60;
+            pointer-events: none;
+        }
+        
+        #chatMessages {
+            background: rgba(0,0,0,0.5);
+            padding: 8px;
+            max-height: 120px;
+            overflow-y: auto;
+            font-size: 0.75rem;
+            color: #fff;
+        }
+        
+        #chatInput {
+            padding: 8px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #555;
+            color: #fff;
+            font-family: inherit;
+            pointer-events: auto;
+        }
+        
+        /* Loading Screen */
+        #loadingScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #d03;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        
+        .loading-title {
+            color: #fff;
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 0 #000;
+        }
+        
+        .loading-bar-bg {
+            width: 80%;
+            max-width: 400px;
+            height: 30px;
+            background: #600;
+            border: 3px solid #000;
+        }
+        
+        .loading-bar {
+            height: 100%;
+            background: linear-gradient(180deg, #8f5 0%, #5a2 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .loading-text {
+            color: #fff;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+        
+        /* Pause Menu */
+        #pauseMenu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+        }
+        
+        .pause-title {
+            color: #fff;
+            font-size: 2rem;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 0 #000;
+        }
+        
+        /* World Type Selection */
+        #worldSelect {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            margin-top: 20px;
+            width: 80%;
+            max-width: 400px;
+            z-index: 10;
+        }
+        
+        .world-types {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+        
+        .world-type {
+            padding: 15px;
+            background: rgba(100,100,100,0.9);
+            border: 3px solid #555;
+            border-radius: 8px;
+            text-align: center;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 80px;
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.15s;
+        }
+        
+        .world-type.selected {
+            background: rgba(80,180,80,0.9);
+            border-color: #fff;
+            transform: scale(1.02);
+        }
+        
+        .world-type:active {
+            transform: scale(0.95);
+        }
+        
+        .world-type-icon {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+        
+        .world-type-name {
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loadingScreen">
+        <div class="loading-title">BLOCKVERSE 3D</div>
+        <div class="loading-bar-bg">
+            <div class="loading-bar" id="loadingBar"></div>
+        </div>
+        <div class="loading-text" id="loadingText">Cargando recursos...</div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu" style="display: none;">
+        <div class="menu-bg"></div>
+        <h1 class="menu-title">BLOCKVERSE 3D</h1>
+        <p class="menu-subtitle">Sandbox Voxel Mobile Edition</p>
+        
+        <div class="menu-buttons" id="mainMenuButtons">
+            <button class="mc-btn primary" id="btnPlay">🎮 Jugar</button>
+            <button class="mc-btn" id="btnMultiplayer">🌐 Multijugador</button>
+            <button class="mc-btn" id="btnSettings">⚙️ Opciones</button>
+        </div>
+        
+        <div id="worldSelect">
+            <div class="world-types">
+                <div class="world-type selected" id="wt-infinite">
+                    <span class="world-type-icon">🌍</span>
+                    <span class="world-type-name">Infinito</span>
+                </div>
+                <div class="world-type" id="wt-city">
+                    <span class="world-type-icon">🏙️</span>
+                    <span class="world-type-name">Ciudad</span>
+                </div>
+                <div class="world-type" id="wt-flat">
+                    <span class="world-type-icon">🏜️</span>
+                    <span class="world-type-name">Plano</span>
+                </div>
+                <div class="world-type" id="wt-islands">
+                    <span class="world-type-icon">🏝️</span>
+                    <span class="world-type-name">Islas</span>
+                </div>
+            </div>
+            <button class="mc-btn primary" id="btnCreateWorld">Crear Mundo</button>
+            <button class="mc-btn" id="btnBack">Volver</button>
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div id="gameContainer"></div>
+    
+    <!-- Crosshair -->
+    <div id="crosshair"></div>
+    
+    <!-- Camera Indicator -->
+    <div id="cameraIndicator">Primera Persona</div>
+    
+    <!-- Top HUD -->
+    <div id="topHud">
+        <div style="display: flex; gap: 10px;">
+            <button class="hud-btn" id="btnPause">☰</button>
+            <button class="hud-btn" id="btnCamera">📷</button>
+        </div>
+        <div class="hud-info" id="coordinates">X: 0 Y: 64 Z: 0</div>
+        <div style="display: flex; gap: 10px;">
+            <button class="hud-btn" id="btnChat">💬</button>
+            <button class="hud-btn" id="btnInventory">🎒</button>
+        </div>
+    </div>
+    
+    <!-- Minimap -->
+    <div id="minimap">
+        <canvas id="minimapCanvas" width="100" height="100"></canvas>
+    </div>
+    
+    <!-- Status Bars -->
+    <div id="statusBars">
+        <div class="status-row" id="healthBar"></div>
+        <div class="status-row" id="hungerBar"></div>
+    </div>
+    
+    <!-- HUD (Hotbar) -->
+    <div id="hud">
+        <div id="hotbar"></div>
+    </div>
+    
+    <!-- Touch Controls -->
+    <div id="touchControls">
+        <div class="joystick-container" id="moveJoystick">
+            <div class="joystick-base"></div>
+            <div class="joystick-knob" id="moveKnob"></div>
+        </div>
+        
+        <div id="actionButtons">
+            <div class="action-row">
+                <button class="action-btn" id="breakBtn">⛏️</button>
+                <button class="action-btn" id="placeBtn">🧱</button>
+            </div>
+            <button class="action-btn" id="jumpBtn">⬆️</button>
+        </div>
+        
+        <div class="joystick-container" id="lookJoystick">
+            <div class="joystick-base"></div>
+            <div class="joystick-knob" id="lookKnob"></div>
+        </div>
+    </div>
+    
+    <!-- Chat -->
+    <div id="chatContainer">
+        <div id="chatMessages"></div>
+        <input type="text" id="chatInput" placeholder="Escribe un mensaje...">
+    </div>
+    
+    <!-- Inventory Modal -->
+    <div id="inventoryModal">
+        <div class="inventory-container">
+            <div class="inventory-title">Inventario</div>
+            <div class="inventory-grid" id="inventoryGrid"></div>
+            <div style="margin-top: 10px;">
+                <div class="inventory-grid" id="hotbarInventory"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Pause Menu -->
+    <div id="pauseMenu">
+        <div class="pause-title">Juego Pausado</div>
+        <div class="menu-buttons" style="width: 80%; max-width: 300px;">
+            <button class="mc-btn primary" id="btnResume">Continuar</button>
+            <button class="mc-btn" id="btnCameraMenu">Cambiar Cámara</button>
+            <button class="mc-btn" id="btnSave">💾 Guardar</button>
+            <button class="mc-btn" id="btnSettingsMenu">⚙️ Opciones</button>
+            <button class="mc-btn" id="btnQuit">Salir al Menú</button>
+        </div>
+    </div>
+
+    <script>
+    // ============================================
+    // BLOCKVERSE 3D - MINECRAFT-LIKE MOBILE GAME
+    // Complete 3D Voxel Engine with Infinite World
+    // ============================================
+
+    // === CONSTANTS ===
+    const CHUNK_SIZE = 16;
+    const CHUNK_HEIGHT = 64;
+    const RENDER_DISTANCE = 4;
+    const BLOCK_SIZE = 1;
+    const GRAVITY = -25;
+    const JUMP_FORCE = 9;
+    const PLAYER_HEIGHT = 1.8;
+    const PLAYER_SPEED = 5;
+    const PLAYER_SPRINT_SPEED = 8;
+
+    // Block Types
+    const BLOCKS = {
+        AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, WOOD: 4, LEAVES: 5, SAND: 6, WATER: 7,
+        COBBLESTONE: 8, PLANKS: 9, GLASS: 10, BRICK: 11, IRON_ORE: 12, COAL_ORE: 13,
+        GOLD_ORE: 14, DIAMOND_ORE: 15, BEDROCK: 16, SNOW: 17, ICE: 18, CACTUS: 19,
+        CLAY: 20, GRAVEL: 21, WOOL_WHITE: 22, WOOL_RED: 23, WOOL_BLUE: 24,
+        CONCRETE: 25, ROAD: 26, LIGHT: 27
+    };
+
+    // Block Properties
+    const BLOCK_DATA = {
+        [BLOCKS.AIR]: { name: 'Air', color: 0x000000, transparent: true, solid: false },
+        [BLOCKS.GRASS]: { name: 'Grass', color: 0x5d8c3e, topColor: 0x7ec850, sideColor: 0x8b6b4a },
+        [BLOCKS.DIRT]: { name: 'Dirt', color: 0x8b6b4a },
+        [BLOCKS.STONE]: { name: 'Stone', color: 0x808080 },
+        [BLOCKS.WOOD]: { name: 'Wood', color: 0x6b4423 },
+        [BLOCKS.LEAVES]: { name: 'Leaves', color: 0x2d6b2d, transparent: true },
+        [BLOCKS.SAND]: { name: 'Sand', color: 0xc2b280 },
+        [BLOCKS.WATER]: { name: 'Water', color: 0x3399ff, transparent: true, solid: false },
+        [BLOCKS.COBBLESTONE]: { name: 'Cobblestone', color: 0x6a6a6a },
+        [BLOCKS.PLANKS]: { name: 'Planks', color: 0xbc9458 },
+        [BLOCKS.GLASS]: { name: 'Glass', color: 0xaaddff, transparent: true },
+        [BLOCKS.BRICK]: { name: 'Brick', color: 0xb35d4d },
+        [BLOCKS.IRON_ORE]: { name: 'Iron Ore', color: 0xd4af87 },
+        [BLOCKS.COAL_ORE]: { name: 'Coal Ore', color: 0x3a3a3a },
+        [BLOCKS.GOLD_ORE]: { name: 'Gold Ore', color: 0xffd700 },
+        [BLOCKS.DIAMOND_ORE]: { name: 'Diamond Ore', color: 0x4aedd9 },
+        [BLOCKS.BEDROCK]: { name: 'Bedrock', color: 0x1a1a1a },
+        [BLOCKS.SNOW]: { name: 'Snow', color: 0xffffff },
+        [BLOCKS.ICE]: { name: 'Ice', color: 0xa5f2f3, transparent: true },
+        [BLOCKS.CACTUS]: { name: 'Cactus', color: 0x0b5e23 },
+        [BLOCKS.CLAY]: { name: 'Clay', color: 0x9ea4b0 },
+        [BLOCKS.GRAVEL]: { name: 'Gravel', color: 0x7a7a7a },
+        [BLOCKS.WOOL_WHITE]: { name: 'Wool', color: 0xeeeeee },
+        [BLOCKS.WOOL_RED]: { name: 'Red Wool', color: 0xcc3333 },
+        [BLOCKS.WOOL_BLUE]: { name: 'Blue Wool', color: 0x3333cc },
+        [BLOCKS.CONCRETE]: { name: 'Concrete', color: 0xaaaaaa },
+        [BLOCKS.ROAD]: { name: 'Road', color: 0x333333 },
+        [BLOCKS.LIGHT]: { name: 'Light', color: 0xffffcc, emissive: true }
+    };
+
+    // === GLOBAL STATE ===
+    const GameState = {
+        isPlaying: false,
+        isPaused: false,
+        worldType: 'infinite',
+        seed: Date.now(),
+        cameraMode: 0,
+        chunks: new Map(),
+        player: null,
+        inventory: [],
+        selectedSlot: 0,
+        health: 20,
+        hunger: 20,
+        dayTime: 0,
+        isFlying: false
+    };
+
+    // === THREE.JS VARIABLES ===
+    let scene, camera, renderer;
+    let playerMesh;
+    let raycaster;
+    let highlightMesh;
+    let noise;
+
+    // === SIMPLEX NOISE ===
+    class SimplexNoise {
+        constructor(seed = Math.random()) {
+            this.p = new Uint8Array(256);
+            for (let i = 0; i < 256; i++) this.p[i] = i;
+            let s = seed;
+            for (let i = 255; i > 0; i--) {
+                s = (s * 9301 + 49297) % 233280;
+                const j = Math.floor((s / 233280) * (i + 1));
+                [this.p[i], this.p[j]] = [this.p[j], this.p[i]];
+            }
+            this.perm = new Uint8Array(512);
+            for (let i = 0; i < 512; i++) this.perm[i] = this.p[i & 255];
+        }
+
+        noise2D(x, y) {
+            const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+            const lerp = (a, b, t) => a + t * (b - a);
+            const grad = (hash, x, y) => {
+                const h = hash & 3;
+                const u = h < 2 ? x : y;
+                const v = h < 2 ? y : x;
+                return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+            };
+            const X = Math.floor(x) & 255;
+            const Y = Math.floor(y) & 255;
+            x -= Math.floor(x);
+            y -= Math.floor(y);
+            const u = fade(x);
+            const v = fade(y);
+            const a = this.perm[X] + Y;
+            const b = this.perm[X + 1] + Y;
+            return lerp(
+                lerp(grad(this.perm[a], x, y), grad(this.perm[b], x - 1, y), u),
+                lerp(grad(this.perm[a + 1], x, y - 1), grad(this.perm[b + 1], x - 1, y - 1), u),
+                v
+            ) * 0.5 + 0.5;
+        }
+
+        noise3D(x, y, z) {
+            return (this.noise2D(x, y) + this.noise2D(y, z) + this.noise2D(x, z)) / 3;
+        }
+
+        octaveNoise(x, y, octaves = 4, persistence = 0.5) {
+            let total = 0, frequency = 1, amplitude = 1, maxValue = 0;
+            for (let i = 0; i < octaves; i++) {
+                total += this.noise2D(x * frequency, y * frequency) * amplitude;
+                maxValue += amplitude;
+                amplitude *= persistence;
+                frequency *= 2;
+            }
+            return total / maxValue;
+        }
+    }
+
+    // === CHUNK CLASS ===
+    class Chunk {
+        constructor(cx, cz) {
+            this.cx = cx;
+            this.cz = cz;
+            this.blocks = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+            this.mesh = null;
+            this.needsUpdate = true;
+        }
+
+        getBlock(x, y, z) {
+            if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_SIZE) return BLOCKS.AIR;
+            return this.blocks[x + z * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE];
+        }
+
+        setBlock(x, y, z, type) {
+            if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_SIZE) return;
+            this.blocks[x + z * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] = type;
+            this.needsUpdate = true;
+        }
+
+        generate(worldType) {
+            const worldX = this.cx * CHUNK_SIZE;
+            const worldZ = this.cz * CHUNK_SIZE;
+            switch (worldType) {
+                case 'infinite': this.generateInfinite(worldX, worldZ); break;
+                case 'city': this.generateCity(worldX, worldZ); break;
+                case 'flat': this.generateFlat(); break;
+                case 'islands': this.generateIslands(worldX, worldZ); break;
+                default: this.generateInfinite(worldX, worldZ);
+            }
+        }
+
+        generateInfinite(worldX, worldZ) {
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    const wx = worldX + x, wz = worldZ + z;
+                    const height = Math.floor(noise.octaveNoise(wx * 0.01, wz * 0.01, 4, 0.5) * 30 + noise.octaveNoise(wx * 0.05, wz * 0.05, 2, 0.5) * 10 + 20);
+                    const biome = noise.noise2D(wx * 0.005, wz * 0.005);
+
+                    for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                        let blockType = BLOCKS.AIR;
+                        if (y === 0) blockType = BLOCKS.BEDROCK;
+                        else if (y < height - 4) {
+                            blockType = BLOCKS.STONE;
+                            const oreNoise = noise.noise3D(wx * 0.1, y * 0.1, wz * 0.1);
+                            if (y < 15 && oreNoise > 0.85) blockType = BLOCKS.DIAMOND_ORE;
+                            else if (y < 30 && oreNoise > 0.8) blockType = BLOCKS.GOLD_ORE;
+                            else if (y < 50 && oreNoise > 0.75) blockType = BLOCKS.IRON_ORE;
+                            else if (oreNoise > 0.7) blockType = BLOCKS.COAL_ORE;
+                        } else if (y < height) blockType = BLOCKS.DIRT;
+                        else if (y === height) {
+                            if (biome < 0.3) blockType = BLOCKS.SAND;
+                            else if (biome > 0.7) blockType = BLOCKS.SNOW;
+                            else blockType = BLOCKS.GRASS;
+                        }
+                        if (y > 5 && y < height - 2) {
+                            const cave = noise.noise3D(wx * 0.05, y * 0.05, wz * 0.05);
+                            if (cave > 0.7) blockType = BLOCKS.AIR;
+                        }
+                        this.setBlock(x, y, z, blockType);
+                    }
+
+                    if (biome >= 0.3 && biome <= 0.7) {
+                        const treeNoise = noise.noise2D(wx * 0.5, wz * 0.5);
+                        if (treeNoise > 0.85 && x > 2 && x < CHUNK_SIZE - 3 && z > 2 && z < CHUNK_SIZE - 3) {
+                            this.generateTree(x, height + 1, z);
+                        }
+                    }
+                    if (biome < 0.3) {
+                        const cactusNoise = noise.noise2D(wx * 0.8, wz * 0.8);
+                        if (cactusNoise > 0.9) {
+                            const cactusHeight = Math.floor(Math.random() * 3) + 2;
+                            for (let cy = 0; cy < cactusHeight; cy++) this.setBlock(x, height + 1 + cy, z, BLOCKS.CACTUS);
+                        }
+                    }
+                }
+            }
+        }
+
+        generateCity(worldX, worldZ) {
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                        if (y === 0) this.setBlock(x, y, z, BLOCKS.BEDROCK);
+                        else if (y < 30) this.setBlock(x, y, z, BLOCKS.STONE);
+                        else if (y < 32) this.setBlock(x, y, z, BLOCKS.DIRT);
+                        else if (y === 32) this.setBlock(x, y, z, BLOCKS.GRASS);
+                    }
+                }
+            }
+
+            const blockX = Math.floor(worldX / 32);
+            const blockZ = Math.floor(worldZ / 32);
+
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    const lx = ((worldX + x) % 32 + 32) % 32;
+                    const lz = ((worldZ + z) % 32 + 32) % 32;
+                    const isRoad = lx < 4 || lx >= 28 || lz < 4 || lz >= 28;
+
+                    if (isRoad) {
+                        this.setBlock(x, 32, z, BLOCKS.ROAD);
+                        if ((lx === 2 || lx === 29) && (lz === 2 || lz === 29)) {
+                            for (let y = 33; y < 38; y++) this.setBlock(x, y, z, BLOCKS.IRON_ORE);
+                            this.setBlock(x, 38, z, BLOCKS.LIGHT);
+                        }
+                    } else {
+                        const buildingHash = (blockX * 73 + blockZ * 137) & 0xFF;
+                        const buildingHeight = 10 + (buildingHash % 25);
+                        const buildingType = buildingHash % 4;
+                        const bx = lx - 4, bz = lz - 4;
+
+                        if (bx >= 1 && bx < 23 && bz >= 1 && bz < 23) {
+                            const isWall = bx === 1 || bx === 22 || bz === 1 || bz === 22;
+                            const isDoor = (bx >= 10 && bx <= 12) && bz === 1;
+                            const isWindow = (bz === 1 || bz === 22 || bx === 1 || bx === 22) && ((bx % 4 === 0 || bz % 4 === 0));
+
+                            for (let y = 33; y < 33 + buildingHeight; y++) {
+                                if (isWall) {
+                                    if (isDoor && y < 36) continue;
+                                    else if (isWindow && y % 4 !== 0 && y > 34) this.setBlock(x, y, z, BLOCKS.GLASS);
+                                    else {
+                                        const wallBlock = buildingType === 0 ? BLOCKS.BRICK : buildingType === 1 ? BLOCKS.CONCRETE : buildingType === 2 ? BLOCKS.STONE : BLOCKS.WOOL_WHITE;
+                                        this.setBlock(x, y, z, wallBlock);
+                                    }
+                                }
+                            }
+                            if (bx >= 1 && bx <= 22 && bz >= 1 && bz <= 22) this.setBlock(x, 33 + buildingHeight, z, BLOCKS.COBBLESTONE);
+                            for (let floor = 0; floor < buildingHeight; floor += 4) {
+                                if (!isWall && bx > 1 && bx < 22 && bz > 1 && bz < 22) this.setBlock(x, 33 + floor, z, BLOCKS.PLANKS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        generateFlat() {
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                        if (y === 0) this.setBlock(x, y, z, BLOCKS.BEDROCK);
+                        else if (y < 30) this.setBlock(x, y, z, BLOCKS.DIRT);
+                        else if (y === 30) this.setBlock(x, y, z, BLOCKS.GRASS);
+                    }
+                }
+            }
+        }
+
+        generateIslands(worldX, worldZ) {
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    const wx = worldX + x, wz = worldZ + z;
+                    const islandNoise = noise.octaveNoise(wx * 0.02, wz * 0.02, 3, 0.5);
+                    const islandHeight = islandNoise > 0.5 ? Math.floor((islandNoise - 0.5) * 60 + 25) : 0;
+
+                    for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                        if (y === 0) this.setBlock(x, y, z, BLOCKS.BEDROCK);
+                        else if (islandHeight === 0) { if (y < 25) this.setBlock(x, y, z, BLOCKS.WATER); }
+                        else if (y < islandHeight - 3) this.setBlock(x, y, z, BLOCKS.STONE);
+                        else if (y < islandHeight) this.setBlock(x, y, z, BLOCKS.DIRT);
+                        else if (y === islandHeight) this.setBlock(x, y, z, y < 28 ? BLOCKS.SAND : BLOCKS.GRASS);
+                        else if (y < 25 && islandHeight < y) this.setBlock(x, y, z, BLOCKS.WATER);
+                    }
+
+                    if (islandHeight > 30) {
+                        const treeNoise = noise.noise2D(wx * 0.5, wz * 0.5);
+                        if (treeNoise > 0.85 && x > 2 && x < CHUNK_SIZE - 3 && z > 2 && z < CHUNK_SIZE - 3) {
+                            this.generateTree(x, islandHeight + 1, z);
+                        }
+                    }
+                }
+            }
+        }
+
+        generateTree(x, y, z) {
+            const trunkHeight = 4 + Math.floor(Math.random() * 3);
+            for (let ty = 0; ty < trunkHeight; ty++) this.setBlock(x, y + ty, z, BLOCKS.WOOD);
+            for (let lx = -2; lx <= 2; lx++) {
+                for (let lz = -2; lz <= 2; lz++) {
+                    for (let ly = trunkHeight - 2; ly <= trunkHeight + 1; ly++) {
+                        if (Math.abs(lx) === 2 && Math.abs(lz) === 2) continue;
+                        if (ly === trunkHeight + 1 && (Math.abs(lx) > 1 || Math.abs(lz) > 1)) continue;
+                        const bx = x + lx, bz = z + lz;
+                        if (bx >= 0 && bx < CHUNK_SIZE && bz >= 0 && bz < CHUNK_SIZE) {
+                            if (this.getBlock(bx, y + ly, bz) === BLOCKS.AIR) this.setBlock(bx, y + ly, bz, BLOCKS.LEAVES);
+                        }
+                    }
+                }
+            }
+        }
+
+        buildMesh() {
+            const geometry = new THREE.BufferGeometry();
+            const vertices = [], colors = [], indices = [];
+            let vertexCount = 0;
+
+            const addFace = (x, y, z, face, blockType) => {
+                const blockData = BLOCK_DATA[blockType];
+                if (!blockData) return;
+                let color = blockData.color;
+                if (blockType === BLOCKS.GRASS) {
+                    if (face === 'top') color = blockData.topColor;
+                    else if (face !== 'bottom') color = blockData.sideColor;
+                }
+                const r = ((color >> 16) & 255) / 255;
+                const g = ((color >> 8) & 255) / 255;
+                const b = (color & 255) / 255;
+                let shade = 1.0;
+                if (face === 'bottom') shade = 0.5;
+                else if (face === 'front' || face === 'back') shade = 0.8;
+                else if (face === 'left' || face === 'right') shade = 0.7;
+
+                const faceVertices = {
+                    top: [[0,1,0], [1,1,0], [1,1,1], [0,1,1]],
+                    bottom: [[0,0,1], [1,0,1], [1,0,0], [0,0,0]],
+                    front: [[0,0,1], [0,1,1], [1,1,1], [1,0,1]],
+                    back: [[1,0,0], [1,1,0], [0,1,0], [0,0,0]],
+                    right: [[1,0,1], [1,1,1], [1,1,0], [1,0,0]],
+                    left: [[0,0,0], [0,1,0], [0,1,1], [0,0,1]]
+                };
+
+                const verts = faceVertices[face];
+                for (const v of verts) {
+                    vertices.push(x + v[0], y + v[1], z + v[2]);
+                    colors.push(r * shade, g * shade, b * shade);
+                }
+                indices.push(vertexCount, vertexCount + 1, vertexCount + 2, vertexCount, vertexCount + 2, vertexCount + 3);
+                vertexCount += 4;
+            };
+
+            for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                    for (let x = 0; x < CHUNK_SIZE; x++) {
+                        const block = this.getBlock(x, y, z);
+                        if (block === BLOCKS.AIR) continue;
+                        const blockData = BLOCK_DATA[block];
+                        if (blockData.transparent && !blockData.solid) continue;
+
+                        if (this.isTransparent(x, y + 1, z)) addFace(x, y, z, 'top', block);
+                        if (this.isTransparent(x, y - 1, z)) addFace(x, y, z, 'bottom', block);
+                        if (this.isTransparent(x, y, z + 1)) addFace(x, y, z, 'front', block);
+                        if (this.isTransparent(x, y, z - 1)) addFace(x, y, z, 'back', block);
+                        if (this.isTransparent(x + 1, y, z)) addFace(x, y, z, 'right', block);
+                        if (this.isTransparent(x - 1, y, z)) addFace(x, y, z, 'left', block);
+                    }
+                }
+            }
+
+            if (vertices.length === 0) return null;
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+
+            const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(this.cx * CHUNK_SIZE, 0, this.cz * CHUNK_SIZE);
+            return mesh;
+        }
+
+        isTransparent(x, y, z) {
+            const block = this.getBlock(x, y, z);
+            const data = BLOCK_DATA[block];
+            return !data || data.transparent;
+        }
+    }
+
+    // === PLAYER CLASS ===
+    class Player {
+        constructor() {
+            this.position = new THREE.Vector3(0, 40, 0);
+            this.velocity = new THREE.Vector3(0, 0, 0);
+            this.rotation = { x: 0, y: 0 };
+            this.onGround = false;
+            this.width = 0.6;
+            this.height = PLAYER_HEIGHT;
+        }
+
+        update(deltaTime, input) {
+            const moveSpeed = input.sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED;
+            const forward = new THREE.Vector3(-Math.sin(this.rotation.y), 0, -Math.cos(this.rotation.y));
+            const right = new THREE.Vector3(Math.cos(this.rotation.y), 0, -Math.sin(this.rotation.y));
+            const moveDir = new THREE.Vector3();
+            moveDir.add(forward.multiplyScalar(input.forward));
+            moveDir.add(right.multiplyScalar(input.right));
+            if (moveDir.length() > 0) moveDir.normalize();
+
+            if (GameState.isFlying) {
+                this.velocity.x = moveDir.x * moveSpeed;
+                this.velocity.z = moveDir.z * moveSpeed;
+                if (input.jump) this.velocity.y = moveSpeed;
+                else if (input.sneak) this.velocity.y = -moveSpeed;
+                else this.velocity.y = 0;
+            } else {
+                this.velocity.x = moveDir.x * moveSpeed;
+                this.velocity.z = moveDir.z * moveSpeed;
+                this.velocity.y += GRAVITY * deltaTime;
+                if (input.jump && this.onGround) {
+                    this.velocity.y = JUMP_FORCE;
+                    this.onGround = false;
+                    if (navigator.vibrate) navigator.vibrate(30);
+                }
+            }
+            this.moveWithCollision(deltaTime);
+        }
+
+        moveWithCollision(deltaTime) {
+            const steps = 4, dt = deltaTime / steps;
+            for (let i = 0; i < steps; i++) {
+                const newX = this.position.x + this.velocity.x * dt;
+                if (!this.checkCollision(newX, this.position.y, this.position.z)) this.position.x = newX;
+                else this.velocity.x = 0;
+
+                const newY = this.position.y + this.velocity.y * dt;
+                if (!this.checkCollision(this.position.x, newY, this.position.z)) { this.position.y = newY; this.onGround = false; }
+                else { if (this.velocity.y < 0) this.onGround = true; this.velocity.y = 0; }
+
+                const newZ = this.position.z + this.velocity.z * dt;
+                if (!this.checkCollision(this.position.x, this.position.y, newZ)) this.position.z = newZ;
+                else this.velocity.z = 0;
+            }
+            if (this.position.y < -10) { this.position.set(0, 40, 0); this.velocity.set(0, 0, 0); }
+        }
+
+        checkCollision(x, y, z) {
+            const hw = this.width / 2;
+            const points = [
+                [x - hw, y, z - hw], [x + hw, y, z - hw], [x - hw, y, z + hw], [x + hw, y, z + hw],
+                [x - hw, y + this.height, z - hw], [x + hw, y + this.height, z - hw],
+                [x - hw, y + this.height, z + hw], [x + hw, y + this.height, z + hw],
+                [x - hw, y + this.height / 2, z - hw], [x + hw, y + this.height / 2, z + hw]
+            ];
+            for (const [px, py, pz] of points) {
+                const block = World.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz));
+                const data = BLOCK_DATA[block];
+                if (data && data.solid !== false) return true;
+            }
+            return false;
+        }
+    }
+
+    // === WORLD MANAGER ===
+    const World = {
+        getChunk(cx, cz) { return GameState.chunks.get(`${cx},${cz}`); },
+        getOrCreateChunk(cx, cz) {
+            const key = `${cx},${cz}`;
+            if (!GameState.chunks.has(key)) {
+                const chunk = new Chunk(cx, cz);
+                chunk.generate(GameState.worldType);
+                GameState.chunks.set(key, chunk);
+            }
+            return GameState.chunks.get(key);
+        },
+        getBlock(x, y, z) {
+            const cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE);
+            const chunk = this.getChunk(cx, cz);
+            if (!chunk) return BLOCKS.AIR;
+            const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            return chunk.getBlock(lx, y, lz);
+        },
+        setBlock(x, y, z, type) {
+            const cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE);
+            const chunk = this.getOrCreateChunk(cx, cz);
+            const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            chunk.setBlock(lx, y, lz, type);
+            chunk.needsUpdate = true;
+            if (lx === 0) this.markChunkDirty(cx - 1, cz);
+            if (lx === CHUNK_SIZE - 1) this.markChunkDirty(cx + 1, cz);
+            if (lz === 0) this.markChunkDirty(cx, cz - 1);
+            if (lz === CHUNK_SIZE - 1) this.markChunkDirty(cx, cz + 1);
+        },
+        markChunkDirty(cx, cz) { const chunk = this.getChunk(cx, cz); if (chunk) chunk.needsUpdate = true; },
+        updateChunks(playerX, playerZ) {
+            const pcx = Math.floor(playerX / CHUNK_SIZE), pcz = Math.floor(playerZ / CHUNK_SIZE);
+            for (let dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
+                for (let dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+                    const cx = pcx + dx, cz = pcz + dz, key = `${cx},${cz}`;
+                    if (!GameState.chunks.has(key)) {
+                        const chunk = new Chunk(cx, cz);
+                        chunk.generate(GameState.worldType);
+                        GameState.chunks.set(key, chunk);
+                    }
+                    const chunk = GameState.chunks.get(key);
+                    if (chunk.needsUpdate) {
+                        if (chunk.mesh) { scene.remove(chunk.mesh); chunk.mesh.geometry.dispose(); }
+                        chunk.mesh = chunk.buildMesh();
+                        if (chunk.mesh) scene.add(chunk.mesh);
+                        chunk.needsUpdate = false;
+                    }
+                }
+            }
+            for (const [key, chunk] of GameState.chunks) {
+                const [cx, cz] = key.split(',').map(Number);
+                if (Math.abs(cx - pcx) > RENDER_DISTANCE + 2 || Math.abs(cz - pcz) > RENDER_DISTANCE + 2) {
+                    if (chunk.mesh) { scene.remove(chunk.mesh); chunk.mesh.geometry.dispose(); }
+                    GameState.chunks.delete(key);
+                }
+            }
+        }
+    };
+
+    // === INPUT HANDLER ===
+    const Input = {
+        forward: 0, right: 0, lookX: 0, lookY: 0,
+        jump: false, sprint: false, sneak: false, breaking: false, placing: false,
+        moveJoystickActive: false, lookJoystickActive: false,
+        moveJoystickId: null, lookJoystickId: null,
+        moveCenter: { x: 0, y: 0 }, lookCenter: { x: 0, y: 0 },
+
+        init() {
+            const moveJoystick = document.getElementById('moveJoystick');
+            const lookJoystick = document.getElementById('lookJoystick');
+            const moveKnob = document.getElementById('moveKnob');
+            const lookKnob = document.getElementById('lookKnob');
+            const jumpBtn = document.getElementById('jumpBtn');
+            const breakBtn = document.getElementById('breakBtn');
+            const placeBtn = document.getElementById('placeBtn');
+
+            moveJoystick.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.changedTouches[0];
+                const rect = moveJoystick.getBoundingClientRect();
+                this.moveCenter = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
+                this.moveJoystickActive = true;
+                this.moveJoystickId = touch.identifier;
+                this.updateMoveJoystick(touch);
+            }, { passive: false });
+
+            lookJoystick.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.changedTouches[0];
+                const rect = lookJoystick.getBoundingClientRect();
+                this.lookCenter = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
+                this.lookJoystickActive = true;
+                this.lookJoystickId = touch.identifier;
+            }, { passive: false });
+
+            document.addEventListener('touchmove', (e) => {
+                for (const touch of e.changedTouches) {
+                    if (touch.identifier === this.moveJoystickId && this.moveJoystickActive) this.updateMoveJoystick(touch);
+                    if (touch.identifier === this.lookJoystickId && this.lookJoystickActive) this.updateLookJoystick(touch);
+                }
+            }, { passive: false });
+
+            document.addEventListener('touchend', (e) => {
+                for (const touch of e.changedTouches) {
+                    if (touch.identifier === this.moveJoystickId) {
+                        this.moveJoystickActive = false; this.forward = 0; this.right = 0;
+                        moveKnob.style.transform = 'translate(-50%, -50%)';
+                    }
+                    if (touch.identifier === this.lookJoystickId) {
+                        this.lookJoystickActive = false; this.lookX = 0; this.lookY = 0;
+                        lookKnob.style.transform = 'translate(-50%, -50%)';
+                    }
+                }
+            });
+
+            let lastJumpTime = 0;
+            jumpBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                this.jump = true;
+                jumpBtn.style.transform = 'scale(0.9)';
+                const now = Date.now();
+                if (now - lastJumpTime < 300) {
+                    GameState.isFlying = !GameState.isFlying;
+                    Game.showMessage(GameState.isFlying ? 'Modo vuelo activado' : 'Modo vuelo desactivado');
+                }
+                lastJumpTime = now;
+            }, { passive: false });
+            jumpBtn.addEventListener('touchend', () => { this.jump = false; jumpBtn.style.transform = 'scale(1)'; });
+
+            breakBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.breaking = true; breakBtn.style.transform = 'scale(0.9)'; }, { passive: false });
+            breakBtn.addEventListener('touchend', () => { this.breaking = false; breakBtn.style.transform = 'scale(1)'; });
+
+            placeBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.placing = true; placeBtn.style.transform = 'scale(0.9)'; }, { passive: false });
+            placeBtn.addEventListener('touchend', () => { this.placing = false; placeBtn.style.transform = 'scale(1)'; });
+
+            document.getElementById('hotbar').addEventListener('touchstart', (e) => {
+                const slot = e.target.closest('.hotbar-slot');
+                if (slot) {
+                    const index = parseInt(slot.dataset.index);
+                    if (!isNaN(index)) { GameState.selectedSlot = index; this.updateHotbarSelection(); }
+                }
+            });
+        },
+
+        updateMoveJoystick(touch) {
+            const dx = touch.clientX - this.moveCenter.x, dy = touch.clientY - this.moveCenter.y;
+            const maxDist = 45;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            let clampedX = dx, clampedY = dy;
+            if (dist > maxDist) { clampedX = (dx / dist) * maxDist; clampedY = (dy / dist) * maxDist; dist = maxDist; }
+            this.forward = -clampedY / maxDist;
+            this.right = clampedX / maxDist;
+            this.sprint = dist > maxDist * 0.9;
+            document.getElementById('moveKnob').style.transform = `translate(calc(-50% + ${clampedX}px), calc(-50% + ${clampedY}px))`;
+        },
+
+        updateLookJoystick(touch) {
+            const dx = touch.clientX - this.lookCenter.x, dy = touch.clientY - this.lookCenter.y;
+            const maxDist = 45;
+            let clampedX = Math.max(-maxDist, Math.min(maxDist, dx));
+            let clampedY = Math.max(-maxDist, Math.min(maxDist, dy));
+            this.lookX = clampedX / maxDist * 2;
+            this.lookY = clampedY / maxDist * 2;
+            document.getElementById('lookKnob').style.transform = `translate(calc(-50% + ${clampedX}px), calc(-50% + ${clampedY}px))`;
+        },
+
+        updateHotbarSelection() {
+            document.querySelectorAll('.hotbar-slot').forEach((slot, i) => slot.classList.toggle('selected', i === GameState.selectedSlot));
+        }
+    };
+
+    // === GAME MANAGER ===
+    const Game = {
+        lastTime: 0, breakTimer: 0, placeTimer: 0, targetBlock: null, targetNormal: null,
+
+        init() {
+            noise = new SimplexNoise(GameState.seed);
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.Fog(0x87ceeb, 50, RENDER_DISTANCE * CHUNK_SIZE);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('gameContainer').appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 100, 50);
+            scene.add(directionalLight);
+
+            raycaster = new THREE.Raycaster();
+            raycaster.far = 6;
+
+            const highlightGeo = new THREE.BoxGeometry(1.01, 1.01, 1.01);
+            const highlightMat = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: 0.5 });
+            highlightMesh = new THREE.Mesh(highlightGeo, highlightMat);
+            highlightMesh.visible = false;
+            scene.add(highlightMesh);
+
+            const playerGeo = new THREE.BoxGeometry(0.6, 1.8, 0.6);
+            const playerMat = new THREE.MeshLambertMaterial({ color: 0x00aa00 });
+            playerMesh = new THREE.Mesh(playerGeo, playerMat);
+            playerMesh.visible = false;
+            scene.add(playerMesh);
+
+            Input.init();
+            this.setupHotbar();
+            this.setupStatusBars();
+            this.setupMenuEvents();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            this.simulateLoading();
+        },
+
+        setupMenuEvents() {
+            // Main menu buttons
+            document.getElementById('btnPlay').addEventListener('click', () => {
+                document.getElementById('worldSelect').style.display = 'flex';
+                document.getElementById('mainMenuButtons').style.display = 'none';
+                if (navigator.vibrate) navigator.vibrate(20);
+            });
+
+            document.getElementById('btnMultiplayer').addEventListener('click', () => alert('🌐 Multijugador próximamente!'));
+            document.getElementById('btnSettings').addEventListener('click', () => this.showSettings());
+
+            // World type selection
+            const worldTypes = ['infinite', 'city', 'flat', 'islands'];
+            worldTypes.forEach(type => {
+                document.getElementById('wt-' + type).addEventListener('click', () => {
+                    GameState.worldType = type;
+                    document.querySelectorAll('.world-type').forEach(el => el.classList.remove('selected'));
+                    document.getElementById('wt-' + type).classList.add('selected');
+                    if (navigator.vibrate) navigator.vibrate(20);
+                });
+            });
+
+            // Create world button
+            document.getElementById('btnCreateWorld').addEventListener('click', () => this.startWorld());
+
+            // Back button
+            document.getElementById('btnBack').addEventListener('click', () => {
+                document.getElementById('worldSelect').style.display = 'none';
+                document.getElementById('mainMenuButtons').style.display = 'flex';
+            });
+
+            // Pause menu buttons
+            document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
+            document.getElementById('btnCamera').addEventListener('click', () => this.toggleCamera());
+            document.getElementById('btnChat').addEventListener('click', () => this.toggleChat());
+            document.getElementById('btnInventory').addEventListener('click', () => this.toggleInventory());
+
+            document.getElementById('btnResume').addEventListener('click', () => this.resume());
+            document.getElementById('btnCameraMenu').addEventListener('click', () => this.toggleCamera());
+            document.getElementById('btnSave').addEventListener('click', () => this.saveWorld());
+            document.getElementById('btnSettingsMenu').addEventListener('click', () => this.showSettings());
+            document.getElementById('btnQuit').addEventListener('click', () => this.quitToMenu());
+        },
+
+        simulateLoading() {
+            let progress = 0;
+            const loadingBar = document.getElementById('loadingBar');
+            const loadingText = document.getElementById('loadingText');
+            const messages = ['Generando terreno...', 'Creando biomas...', 'Colocando árboles...', 'Preparando mundo...', 'Casi listo...'];
+
+            const interval = setInterval(() => {
+                progress += Math.random() * 20;
+                if (progress > 100) progress = 100;
+                loadingBar.style.width = progress + '%';
+                loadingText.textContent = messages[Math.floor(progress / 25)] || messages[4];
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.display = 'none';
+                        document.getElementById('mainMenu').style.display = 'flex';
+                    }, 500);
+                }
+            }, 200);
+        },
+
+        setupHotbar() {
+            const hotbar = document.getElementById('hotbar');
+            const blocks = [BLOCKS.GRASS, BLOCKS.DIRT, BLOCKS.STONE, BLOCKS.COBBLESTONE, BLOCKS.WOOD, BLOCKS.PLANKS, BLOCKS.BRICK, BLOCKS.GLASS, BLOCKS.SAND];
+            GameState.inventory = blocks.map(b => ({ type: b, count: 64 }));
+
+            hotbar.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'hotbar-slot' + (i === 0 ? ' selected' : '');
+                slot.dataset.index = i;
+                if (GameState.inventory[i]) {
+                    const block = BLOCK_DATA[GameState.inventory[i].type];
+                    if (block) {
+                        const icon = document.createElement('div');
+                        icon.className = 'block-icon';
+                        icon.style.background = '#' + block.color.toString(16).padStart(6, '0');
+                        icon.style.border = '2px solid #000';
+                        slot.appendChild(icon);
+                        const count = document.createElement('span');
+                        count.className = 'count';
+                        count.textContent = GameState.inventory[i].count;
+                        slot.appendChild(count);
+                    }
+                }
+                hotbar.appendChild(slot);
+            }
+        },
+
+        setupStatusBars() {
+            const healthBar = document.getElementById('healthBar');
+            const hungerBar = document.getElementById('hungerBar');
+            healthBar.innerHTML = ''; hungerBar.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const heart = document.createElement('span'); heart.className = 'heart'; heart.textContent = '❤️'; healthBar.appendChild(heart);
+                const food = document.createElement('span'); food.className = 'hunger'; food.textContent = '🍖'; hungerBar.appendChild(food);
+            }
+        },
+
+        startWorld() {
+            if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
+            GameState.chunks.clear();
+            GameState.player = new Player();
+            GameState.isPlaying = true;
+            GameState.seed = Date.now();
+            noise = new SimplexNoise(GameState.seed);
+
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById('hud').style.display = 'flex';
+            document.getElementById('topHud').style.display = 'flex';
+            document.getElementById('touchControls').style.display = 'flex';
+            document.getElementById('statusBars').style.display = 'flex';
+            document.getElementById('minimap').style.display = 'block';
+            document.getElementById('crosshair').style.display = 'block';
+
+            for (const [key, chunk] of GameState.chunks) {
+                if (chunk.mesh) { scene.remove(chunk.mesh); chunk.mesh.geometry.dispose(); }
+            }
+            GameState.chunks.clear();
+            World.updateChunks(0, 0);
+
+            this.lastTime = performance.now();
+            this.gameLoop();
+        },
+
+        gameLoop() {
+            if (!GameState.isPlaying) return;
+            const now = performance.now();
+            const deltaTime = Math.min((now - this.lastTime) / 1000, 0.1);
+            this.lastTime = now;
+
+            if (!GameState.isPaused) { this.update(deltaTime); this.render(); }
+            requestAnimationFrame(() => this.gameLoop());
+        },
+
+        update(deltaTime) {
+            const player = GameState.player;
+            if (!player) return;
+
+            player.rotation.y -= Input.lookX * deltaTime * 2;
+            player.rotation.x -= Input.lookY * deltaTime * 2;
+            player.rotation.x = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, player.rotation.x));
+            player.update(deltaTime, Input);
+            this.updateCamera();
+            World.updateChunks(player.position.x, player.position.z);
+            this.updateBlockTarget();
+
+            if (Input.breaking) {
+                this.breakTimer += deltaTime;
+                if (this.breakTimer > 0.3 && this.targetBlock) {
+                    World.setBlock(this.targetBlock.x, this.targetBlock.y, this.targetBlock.z, BLOCKS.AIR);
+                    this.breakTimer = 0;
+                    if (navigator.vibrate) navigator.vibrate(50);
+                }
+            } else this.breakTimer = 0;
+
+            if (Input.placing) {
+                this.placeTimer += deltaTime;
+                if (this.placeTimer > 0.2 && this.targetNormal) {
+                    const placePos = {
+                        x: this.targetBlock.x + this.targetNormal.x,
+                        y: this.targetBlock.y + this.targetNormal.y,
+                        z: this.targetBlock.z + this.targetNormal.z
+                    };
+                    const px = Math.floor(player.position.x), py = Math.floor(player.position.y), pz = Math.floor(player.position.z);
+                    if (!(placePos.x === px && placePos.z === pz && (placePos.y === py || placePos.y === py + 1))) {
+                        const selectedBlock = GameState.inventory[GameState.selectedSlot];
+                        if (selectedBlock && selectedBlock.count > 0) {
+                            World.setBlock(placePos.x, placePos.y, placePos.z, selectedBlock.type);
+                            this.placeTimer = 0;
+                            if (navigator.vibrate) navigator.vibrate(30);
+                        }
+                    }
+                }
+            } else this.placeTimer = 0;
+
+            GameState.dayTime += deltaTime * 0.01;
+            this.updateSkyColor();
+            this.updateUI();
+        },
+
+        updateCamera() {
+            const player = GameState.player;
+            const eyeHeight = PLAYER_HEIGHT * 0.9;
+
+            switch (GameState.cameraMode) {
+                case 0:
+                    camera.position.copy(player.position);
+                    camera.position.y += eyeHeight;
+                    camera.rotation.order = 'YXZ';
+                    camera.rotation.y = player.rotation.y;
+                    camera.rotation.x = player.rotation.x;
+                    playerMesh.visible = false;
+                    document.getElementById('crosshair').style.display = 'block';
+                    break;
+                case 1:
+                    const distance = 5, height = 2;
+                    camera.position.x = player.position.x + Math.sin(player.rotation.y) * distance;
+                    camera.position.y = player.position.y + eyeHeight + height;
+                    camera.position.z = player.position.z + Math.cos(player.rotation.y) * distance;
+                    camera.lookAt(player.position.x, player.position.y + eyeHeight, player.position.z);
+                    playerMesh.position.copy(player.position);
+                    playerMesh.position.y += PLAYER_HEIGHT / 2;
+                    playerMesh.rotation.y = player.rotation.y;
+                    playerMesh.visible = true;
+                    document.getElementById('crosshair').style.display = 'none';
+                    break;
+                case 2:
+                    const dist2 = 5;
+                    camera.position.x = player.position.x - Math.sin(player.rotation.y) * dist2;
+                    camera.position.y = player.position.y + eyeHeight + 1;
+                    camera.position.z = player.position.z - Math.cos(player.rotation.y) * dist2;
+                    camera.lookAt(player.position.x, player.position.y + eyeHeight, player.position.z);
+                    playerMesh.position.copy(player.position);
+                    playerMesh.position.y += PLAYER_HEIGHT / 2;
+                    playerMesh.rotation.y = player.rotation.y + Math.PI;
+                    playerMesh.visible = true;
+                    document.getElementById('crosshair').style.display = 'none';
+                    break;
+            }
+        },
+
+        updateBlockTarget() {
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            raycaster.set(camera.position, dir);
+
+            const meshes = [];
+            for (const [key, chunk] of GameState.chunks) { if (chunk.mesh) meshes.push(chunk.mesh); }
+            const intersects = raycaster.intersectObjects(meshes);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0];
+                const point = hit.point.clone().sub(hit.face.normal.clone().multiplyScalar(0.01));
+                this.targetBlock = { x: Math.floor(point.x), y: Math.floor(point.y), z: Math.floor(point.z) };
+                this.targetNormal = { x: Math.round(hit.face.normal.x), y: Math.round(hit.face.normal.y), z: Math.round(hit.face.normal.z) };
+                highlightMesh.position.set(this.targetBlock.x + 0.5, this.targetBlock.y + 0.5, this.targetBlock.z + 0.5);
+                highlightMesh.visible = true;
+            } else {
+                this.targetBlock = null; this.targetNormal = null; highlightMesh.visible = false;
+            }
+        },
+
+        updateSkyColor() {
+            const t = (Math.sin(GameState.dayTime) + 1) / 2;
+            const dayColor = new THREE.Color(0x87ceeb);
+            const nightColor = new THREE.Color(0x0a0a20);
+            const skyColor = dayColor.clone().lerp(nightColor, 1 - t);
+            scene.background = skyColor;
+            scene.fog.color = skyColor;
+        },
+
+        updateUI() {
+            const player = GameState.player;
+            if (!player) return;
+            document.getElementById('coordinates').textContent = `X: ${Math.floor(player.position.x)} Y: ${Math.floor(player.position.y)} Z: ${Math.floor(player.position.z)}`;
+            this.updateMinimap();
+        },
+
+        updateMinimap() {
+            const canvas = document.getElementById('minimapCanvas');
+            const ctx = canvas.getContext('2d');
+            const player = GameState.player;
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, 100, 100);
+
+            const range = 30;
+            for (let dx = -range; dx <= range; dx++) {
+                for (let dz = -range; dz <= range; dz++) {
+                    const wx = Math.floor(player.position.x) + dx, wz = Math.floor(player.position.z) + dz;
+                    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+                        const block = World.getBlock(wx, y, wz);
+                        if (block !== BLOCKS.AIR) {
+                            const data = BLOCK_DATA[block];
+                            if (data) {
+                                ctx.fillStyle = '#' + (data.topColor || data.color).toString(16).padStart(6, '0');
+                                const px = 50 + dx * (50 / range), py = 50 + dz * (50 / range);
+                                ctx.fillRect(px, py, 2, 2);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            ctx.fillStyle = '#ff0000';
+            ctx.beginPath(); ctx.arc(50, 50, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ff0000'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(50, 50);
+            ctx.lineTo(50 - Math.sin(player.rotation.y) * 8, 50 - Math.cos(player.rotation.y) * 8);
+            ctx.stroke();
+        },
+
+        render() { renderer.render(scene, camera); },
+
+        toggleCamera() {
+            GameState.cameraMode = (GameState.cameraMode + 1) % 3;
+            const modes = ['Primera Persona', 'Tercera Persona', 'Segunda Persona'];
+            const indicator = document.getElementById('cameraIndicator');
+            indicator.textContent = modes[GameState.cameraMode];
+            indicator.style.display = 'block';
+            setTimeout(() => indicator.style.display = 'none', 2000);
+            if (navigator.vibrate) navigator.vibrate(30);
+        },
+
+        togglePause() {
+            GameState.isPaused = !GameState.isPaused;
+            document.getElementById('pauseMenu').style.display = GameState.isPaused ? 'flex' : 'none';
+        },
+
+        resume() {
+            GameState.isPaused = false;
+            document.getElementById('pauseMenu').style.display = 'none';
+        },
+
+        toggleChat() {
+            const chat = document.getElementById('chatContainer');
+            chat.style.display = chat.style.display === 'flex' ? 'none' : 'flex';
+        },
+
+        toggleInventory() {
+            const inv = document.getElementById('inventoryModal');
+            inv.style.display = inv.style.display === 'flex' ? 'none' : 'flex';
+            GameState.isPaused = inv.style.display === 'flex';
+        },
+
+        saveWorld() {
+            const worldData = {
+                seed: GameState.seed, worldType: GameState.worldType,
+                player: { x: GameState.player.position.x, y: GameState.player.position.y, z: GameState.player.position.z },
+                inventory: GameState.inventory
+            };
+            localStorage.setItem('blockverse_save', JSON.stringify(worldData));
+            this.showMessage('Mundo guardado!');
+        },
+
+        showMessage(text) {
+            const chat = document.getElementById('chatMessages');
+            const msg = document.createElement('div');
+            msg.style.color = '#ffff00';
+            msg.textContent = text;
+            chat.appendChild(msg);
+            document.getElementById('chatContainer').style.display = 'flex';
+            setTimeout(() => document.getElementById('chatContainer').style.display = 'none', 2000);
+        },
+
+        quitToMenu() {
+            GameState.isPlaying = false;
+            GameState.isPaused = false;
+            document.getElementById('pauseMenu').style.display = 'none';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('topHud').style.display = 'none';
+            document.getElementById('touchControls').style.display = 'none';
+            document.getElementById('statusBars').style.display = 'none';
+            document.getElementById('minimap').style.display = 'none';
+            document.getElementById('crosshair').style.display = 'none';
+            document.getElementById('chatContainer').style.display = 'none';
+            document.getElementById('worldSelect').style.display = 'none';
+            document.getElementById('mainMenuButtons').style.display = 'flex';
+            document.getElementById('mainMenu').style.display = 'flex';
+        },
+
+        showSettings() {
+            alert('⚙️ Opciones\n\n• Render Distance: ' + RENDER_DISTANCE + ' chunks\n• Gráficos: Optimizado móvil\n• Controles: Táctil\n\n📱 Consejos:\n• Doble tap en saltar = Modo vuelo\n• Joystick derecho = Mirar\n• Joystick izquierdo = Mover');
+        }
+    };
+
+    // === INITIALIZE ===
+    window.addEventListener('DOMContentLoaded', () => {
+        Game.init();
+        console.log('Blockverse 3D inicializado');
+    });
+
+    // Prevent scrolling
+    document.addEventListener('touchmove', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive: false });
+    </script>
+</body>
+</html>
